@@ -1,0 +1,67 @@
+-- Speed Boost Loadstring
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local LocalPlayer = Players.LocalPlayer
+
+if not getgenv().SchmecktSpeedBoost then
+    getgenv().SchmecktSpeedBoost = {
+        Active = false,
+        Connection = nil,
+        NormalSpeed = 57,
+        StealSpeed = 29.5
+    }
+end
+
+local SB = getgenv().SchmecktSpeedBoost
+
+local function shouldBlockState(humanoid)
+    if not humanoid then return false end
+    local s = humanoid:GetState()
+    return s == Enum.HumanoidStateType.Physics 
+        or s == Enum.HumanoidStateType.Ragdoll 
+        or s == Enum.HumanoidStateType.FallingDown
+end
+
+function SB.Enable()
+    if SB.Active then return end
+    SB.Active = true
+    
+    SB.Connection = RunService.Heartbeat:Connect(function()
+        if not SB.Active then return end
+        
+        local character = LocalPlayer.Character
+        if not character then return end
+        local hrp = character:FindFirstChild("HumanoidRootPart")
+        local humanoid = character:FindFirstChild("Humanoid")
+        if not hrp or not humanoid or humanoid.Health <= 0 then return end
+        
+        local state = humanoid:GetState()
+        if shouldBlockState(humanoid) then return end
+        
+        local isStealing = humanoid.WalkSpeed <= 25
+        local currentSpeed = isStealing and SB.StealSpeed or SB.NormalSpeed
+        
+        local moveDir = humanoid.MoveDirection
+        if moveDir.Magnitude > 0.1 then
+            local dir = moveDir.Unit
+            local currentVel = hrp.AssemblyLinearVelocity
+            local targetVel = Vector3.new(dir.X * currentSpeed, currentVel.Y, dir.Z * currentSpeed)
+            hrp.AssemblyLinearVelocity = currentVel:Lerp(targetVel, 1.0)
+        end
+    end)
+end
+
+function SB.Disable()
+    SB.Active = false
+    if SB.Connection then 
+        SB.Connection:Disconnect() 
+        SB.Connection = nil 
+    end
+end
+
+function SB.SetSpeeds(normal, steal)
+    SB.NormalSpeed = normal or SB.NormalSpeed
+    SB.StealSpeed = steal or SB.StealSpeed
+end
+
+return SB
